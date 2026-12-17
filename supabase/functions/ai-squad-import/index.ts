@@ -60,6 +60,28 @@ const cors = {
 const reply = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
+// Daily allowance per club, enforced in the database (supabase/ai-usage-cap-2026-12-18.sql).
+// Claimed with the caller's own sign-in just before the AI is called; failed calls still count.
+// If that SQL isn't applied, every call is refused rather than run uncapped.
+async function claimSlot(sb: any, clubId: string, kind: 'team_entry' | 'squad_import'): Promise<{ id: number } | { res: Response }> {
+  const { data, error } = await sb.rpc('ai_usage_claim', { p_club: clubId, p_kind: kind });
+  if (error) {
+    if (error.hint === 'ai_limit_club' || error.hint === 'ai_limit_global') return { res: reply(429, { error: error.message }) };
+    console.error('ai_usage_claim failed', error);
+    return { res: reply(503, { error: 'AI usage limits are not set up yet.' }) };
+  }
+  return { id: Number(data) };
+}
+const recordUse = (sb: any, id: number, ok: boolean, usage?: any) =>
+  sb
+    .rpc('ai_usage_record', {
+      p_id: id,
+      p_ok: ok,
+      p_input: (usage?.input_tokens ?? 0) + (usage?.cache_read_input_tokens ?? 0) + (usage?.cache_creation_input_tokens ?? 0),
+      p_output: usage?.output_tokens ?? 0,
+    })
+    .then(() => undefined, () => undefined);
+
 /** Public https only: no IP literals, localhost, internal or single-label names. */
 function safeUrl(raw: string, base?: string): URL | null {
   let u: URL;
@@ -173,7 +195,9 @@ Deno.serve(async (req) => {
   const html = cleanHtml(new TextDecoder().decode(page.bytes));
   if (html.length < 200) return reply(422, { error: 'That page came back empty.' });
 
-  // 2. Claude reads it.
+  // 2. Claude reads it. The slot is claimed only now, so a mistyped address doesn't use one up.
+  const slot = await claimSlot(sb, clubId, 'squad_import');
+  if ('res' in slot) return slot.res;
   const client = new Anthropic({ apiKey: key });
   let parsed: { players: any[]; notes: string };
   let usage: unknown;
@@ -187,11 +211,13 @@ Deno.serve(async (req) => {
       system: SYSTEM,
       messages: [{ role: 'user', content: `Page address: ${page.finalUrl.href}\n\n<page>\n${html}\n</page>` }],
     } as any);
+    await recordUse(sb, slot.id, response.stop_reason === 'end_turn', response.usage);
     if (response.stop_reason === 'refusal') return reply(422, { error: "The AI couldn't read that page." });
     if (response.stop_reason === 'max_tokens') return reply(422, { error: 'That page has too many players to read at once. Try one team page at a time.' });
     parsed = JSON.parse(response.content.find((b: any) => b.type === 'text')?.text ?? '');
     usage = response.usage;
   } catch (e) {
+    await recordUse(sb, slot.id, false);
     if (e instanceof Anthropic.RateLimitError) return reply(429, { error: 'Busy right now - try again in a minute.' });
     console.error('ai-squad-import: Claude failed', e);
     return reply(502, { error: 'The AI service had a problem. Try again shortly.' });

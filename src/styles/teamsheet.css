@@ -4747,10 +4747,15 @@
 .sw1-voice__live { font-size: 13px; color: #475569; font-style: italic; }
 .sw1-voice__box { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: #334155; }
 .sw1-voice__box textarea { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400; resize: vertical; }
+/* iPhones zoom the whole page into any text box under 16px when it is tapped. */
+@media (max-width: 767px) { .sw1-voice__box textarea { font-size: 16px; } }
 .sw1-voice__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .sw1-voice__list li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: start; padding: 7px 9px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0; }
 .sw1-voice__list li input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--club-primary); }
 .sw1-voice__list li.is-skipped { opacity: 0.55; }
+/* Website import rows: tick, headshot, then the name and what will change. */
+.sw1-voice__list--import li { grid-template-columns: 22px 32px minmax(0, 1fr); align-items: center; }
+.sw1-voice__list--import li img, .sw1-voice__list--import li > span:not(.sw1-voice__what) { display: block; width: 32px; height: 32px; }
 .sw1-voice__list li.is-unknown { border-color: #fecaca; background: #fef2f2; }
 .sw1-voice__flag { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #dc2626; color: #fff; font-size: 12px; font-weight: 900; }
 .sw1-voice__what { display: grid; gap: 1px; min-width: 0; }

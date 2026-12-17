@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { shrinkImage } from '../lib/shrinkImage';
 import type { Player } from '../types';
 import { supabase } from '../lib/supabase';
 
@@ -63,7 +64,11 @@ export default function WebsiteSquadImport({ clubId, players, onImport, onPatchP
         try { why = (await (error as any).context?.json())?.error ?? ''; } catch { /* not JSON */ }
         throw new Error(why || 'The import service could not be reached.');
       }
-      setFound((data?.players ?? []) as Found[]);
+      // Scale oversized headshots down before they reach the sheet (see shrinkImage).
+      const players = await Promise.all(
+        ((data?.players ?? []) as Found[]).map(async (f) => (f.headshot ? { ...f, headshot: await shrinkImage(f.headshot) } : f)),
+      );
+      setFound(players);
       setNotes(String(data?.notes ?? ''));
       setSkip(new Set());
       if (!data?.players?.length) setMsg({ ok: false, text: 'No players found on that page.' });
@@ -107,7 +112,7 @@ export default function WebsiteSquadImport({ clubId, players, onImport, onPatchP
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           placeholder="https://yourclub.com.au/players"
-          style={{ flex: 1, padding: '6px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }}
+          style={{ flex: 1, minWidth: 0, padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 16 }}
         />
         <button type="button" className="sw1-btn" disabled={busy || !url.trim()} onClick={find}>
           {busy ? 'Reading…' : 'Find players'}
@@ -115,7 +120,7 @@ export default function WebsiteSquadImport({ clubId, players, onImport, onPatchP
       </div>
 
       {rows.length > 0 && (
-        <ul className="sw1-voice__list">
+        <ul className="sw1-voice__list sw1-voice__list--import">
           {rows.map(({ f, i, existing, useful, addsPhoto, addsLink }) => (
             <li key={i} className={!useful || skip.has(i) ? 'is-skipped' : ''}>
               <input

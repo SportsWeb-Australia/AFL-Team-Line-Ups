@@ -39,6 +39,8 @@ const SYN: Record<string, string[]> = {
 const WELFARE =
   /\b(hurt(s|ing)? me|hit(s|ting)? me|touch(ed|es|ing)? me|abus(e|ed|ing)|unsafe|scared|bull(y|ied|ying)|groom(ed|ing)?|self[- ]?harm|kill myself|suicid\w*|hurt myself|not safe|racis[mt]|harass\w*|child (safety|abuse|protection))\b/i;
 
+const CALENDAR = /^(mon|tues|wednes|thurs|fri|satur|sun)day$|^(january|february|march|april|may|june|july|august|september|october|november|december|today|tomorrow|tonight)$/;
+
 const stem = (w: string) => w.replace(/['’]s$/, '').replace(/(?<=..)(ing|es)$/, '').replace(/(?<=...)s$/, '');
 const tokens = (s: string) => String(s || '').toLowerCase().replace(/[’']/g, '').match(/[a-z0-9]+/g) || [];
 const content = (s: string) => tokens(s).filter((w) => !STOP.has(w));
@@ -103,5 +105,15 @@ export function ask(question: string, chunks: AskChunk[], opts: { none: string; 
     lines.push(s.line);
   }
   if (!lines.length) return routed();
+
+  // A name we don't have ("is Bob Jones playing this round") must not be answered with whatever
+  // matched a generic word like "round". If the best line only matched one word and the question
+  // carries a capitalised word (not the first) or two-plus words found nowhere, say we don't know.
+  const unknown = content(q).filter((w) => !df.has(stem(w)) && !(SYN[w] || []).some((x) => df.has(stem(x))));
+  const named = (q.match(/(?<=\s)[A-Z][a-z'’-]+/g) || [])
+    .map((w) => w.toLowerCase().replace(/[’']/g, ''))
+    .some((w) => !STOP.has(w) && !CALENDAR.test(w) && !SYN[w] && !df.has(stem(w)));
+  const best = scored.find((x) => x.line === lines[0]);
+  if ((best?.hits ?? 0) <= 1 && (named || unknown.length >= 2)) return { kind: 'none', text: opts.none, lines: [] };
   return { kind: 'answer', text: '', lines };
 }

@@ -77,7 +77,7 @@ export default function AskWidget({ title, placeholder, chunks, none, welfare, r
           send();
         }}
       >
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} maxLength={300} aria-label={title} style={{ flex: 1, padding: '6px 10px', borderRadius: 8, border: '1px solid #cbd5e1' }} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} maxLength={300} aria-label={title} style={{ flex: 1, minWidth: 0, padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 16 }} />
         <button type="submit" className="sw1-btn sw1-btn--primary" disabled={!q.trim()}>
           Ask
         </button>
@@ -117,6 +117,7 @@ export const EDITOR_HELP: AskChunk[] = [
   { id: 'publish', title: 'Save publish share embed', keywords: 'save draft publish live share download instagram embed website tv', lines: [
     'Save draft keeps your progress private; Publish makes this round live.',
     'Share it with Download graphic or the Instagram image for socials, copy the auto-updating embed onto your club site, or cast the public link to club TV screens.',
+    'Put the team on your own website: in New & Saved teams press Copy auto-updating embed (or Copy this team’s embed code), then paste it into a Custom HTML block on your site. It updates itself each time you Publish.',
     'Each round saves as its own team. Use + New team for a fresh one, or Clone to new round to start from this one.',
   ] },
 ];

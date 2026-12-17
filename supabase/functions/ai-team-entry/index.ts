@@ -96,6 +96,28 @@ const cors = {
 const reply = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
+// Daily allowance per club, enforced in the database (supabase/ai-usage-cap-2026-12-18.sql).
+// Claimed with the caller's own sign-in just before the AI is called; failed calls still count.
+// If that SQL isn't applied, every call is refused rather than run uncapped.
+async function claimSlot(sb: any, clubId: string, kind: 'team_entry' | 'squad_import'): Promise<{ id: number } | { res: Response }> {
+  const { data, error } = await sb.rpc('ai_usage_claim', { p_club: clubId, p_kind: kind });
+  if (error) {
+    if (error.hint === 'ai_limit_club' || error.hint === 'ai_limit_global') return { res: reply(429, { error: error.message }) };
+    console.error('ai_usage_claim failed', error);
+    return { res: reply(503, { error: 'AI usage limits are not set up yet.' }) };
+  }
+  return { id: Number(data) };
+}
+const recordUse = (sb: any, id: number, ok: boolean, usage?: any) =>
+  sb
+    .rpc('ai_usage_record', {
+      p_id: id,
+      p_ok: ok,
+      p_input: (usage?.input_tokens ?? 0) + (usage?.cache_read_input_tokens ?? 0) + (usage?.cache_creation_input_tokens ?? 0),
+      p_output: usage?.output_tokens ?? 0,
+    })
+    .then(() => undefined, () => undefined);
+
 type SquadPlayer = { id: string; number: string; name: string; now?: string };
 
 Deno.serve(async (req) => {
@@ -138,6 +160,9 @@ Deno.serve(async (req) => {
   if (!key) return reply(503, { error: 'AI team entry is not set up yet.' });
   const client = new Anthropic({ apiKey: key });
 
+  const slot = await claimSlot(sb, clubId, 'team_entry');
+  if ('res' in slot) return slot.res;
+
   const squadText = squad.length
     ? squad
         .slice(0, MAX_SQUAD)
@@ -164,6 +189,7 @@ Deno.serve(async (req) => {
       system: SYSTEM,
       messages: [{ role: 'user', content }],
     } as any);
+    await recordUse(sb, slot.id, response.stop_reason === 'end_turn', response.usage);
 
     if (response.stop_reason === 'refusal') return reply(422, { error: "The AI couldn't read that. Try typing the list instead." });
     if (response.stop_reason === 'max_tokens') return reply(422, { error: 'That selection was too long to read in one go. Try half at a time.' });
@@ -182,6 +208,7 @@ Deno.serve(async (req) => {
     console.log('ai-team-entry', { clubId, items: items.length, image: !!image?.data, usage: response.usage });
     return reply(200, { items, notes: String(parsed.notes ?? '') });
   } catch (e) {
+    await recordUse(sb, slot.id, false);
     if (e instanceof Anthropic.RateLimitError) return reply(429, { error: 'Busy right now - try again in a minute.' });
     if (e instanceof Anthropic.APIError) {
       console.error('Anthropic error', e.status, e.message);
