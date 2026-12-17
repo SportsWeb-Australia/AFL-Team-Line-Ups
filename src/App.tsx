@@ -3,6 +3,8 @@ import TeamSheet from './components/TeamSheet';
 import Splash from './components/Splash';
 import InstallPrompt from './components/InstallPrompt';
 import LoginGate from './components/LoginGate';
+import ClubPicker, { LAST_CLUB_KEY } from './components/ClubPicker';
+import { listMyClubs, type MyClub } from './lib/source';
 import { arrivedFromRecoveryLink } from './lib/recovery';
 import { sampleTeam } from './data/sampleTeam';
 import { REQUIRE_AUTH } from './lib/config';
@@ -48,6 +50,41 @@ export default function App() {
     });
     return onAuthChange((s) => setSession(s));
   }, []);
+
+  // Which clubs this login may edit (18 Dec 2026). Asked of the database after sign-in,
+  // BEFORE the editor opens, so the editor always opens on one of the login's own
+  // clubs - never "the newest team from any club", and never a club found by name.
+  // `undefined` = still checking; 'error' = the database couldn't say.
+  const [myClubs, setMyClubs] = useState<MyClub[] | 'error' | undefined>(undefined);
+  const [clubsError, setClubsError] = useState('');
+  const hasTarget = params.has('club') || params.has('sw1club') || params.has('fixture');
+  useEffect(() => {
+    if (!isAdminSession || !REQUIRE_AUTH || !session) return;
+    let active = true;
+    listMyClubs()
+      .then((list) => {
+        if (!active) return;
+        // No club in the address yet: open the last one used here, else the first.
+        if (!hasTarget && list.length > 0) {
+          let last: string | null = null;
+          try { last = localStorage.getItem(LAST_CLUB_KEY); } catch { /* storage unavailable */ }
+          const pick = list.find((c) => c.clubId === last)?.clubId ?? list[0].clubId;
+          const qp = new URLSearchParams(window.location.search);
+          qp.set('club', pick);
+          window.history.replaceState({}, '', `${window.location.pathname}?${qp.toString()}${window.location.hash}`);
+        }
+        setMyClubs(list);
+      })
+      .catch((e) => {
+        console.error('Could not list this login\'s clubs', e);
+        if (!active) return;
+        setClubsError(e?.message ?? '');
+        setMyClubs('error');
+      });
+    return () => {
+      active = false;
+    };
+  }, [session]);
 
   // Embed background is transparent by default so it blends into any club page.
   // Optionally pin a solid colour with ?bg=ffffff (or ?bg=transparent).
@@ -100,6 +137,25 @@ export default function App() {
     if (recovering) return <LoginGate recoveryMode onRecovered={() => setRecovering(false)} />;
     if (session === undefined) return null; // brief: checking the saved session
     if (!session) return <LoginGate />;
+    if (myClubs === undefined) return null; // brief: checking which clubs this login can edit
+    if (myClubs === 'error' || myClubs.length === 0) {
+      return (
+        <div style={{ maxWidth: 520, margin: '15vh auto', padding: 24, fontFamily: 'system-ui, sans-serif', color: '#0f172a', lineHeight: 1.5 }}>
+          <h2 style={{ margin: '0 0 8px' }}>
+            {myClubs === 'error' ? "Couldn't check your club" : "This login isn't linked to a club yet"}
+          </h2>
+          <p style={{ margin: '0 0 16px' }}>
+            {myClubs === 'error'
+              ? 'Team Line-Ups couldn\u2019t check which club this login belongs to. Reload the page; if it keeps happening, tell SportsWeb.'
+              : 'You\u2019re signed in, but no club has been connected to this login. Contact SportsWeb and we\u2019ll connect it.'}
+          </p>
+          {myClubs === 'error' && clubsError && <p style={{ fontSize: 12, color: '#64748b' }}>{clubsError}</p>}
+          <button onClick={() => signOut()} style={{ padding: '7px 14px', borderRadius: 999, fontWeight: 700, border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer' }}>
+            Sign out ({sessionEmail(session)})
+          </button>
+        </div>
+      );
+    }
   }
 
   return (
@@ -116,6 +172,9 @@ export default function App() {
             fontFamily: 'system-ui, sans-serif',
           }}
         >
+          {REQUIRE_AUTH && Array.isArray(myClubs) && (
+            <ClubPicker clubs={myClubs} current={new URLSearchParams(window.location.search).get('club')} />
+          )}
           {REQUIRE_AUTH && session && (
             <button
               onClick={() => signOut()}

@@ -71,11 +71,16 @@ export async function putImage(
       .from(BUCKET)
       .upload(path, new Blob([decoded.bytes as unknown as BlobPart], { type: decoded.mime }), {
         contentType: decoded.mime,
-        upsert: true,
-        // These paths are content-addressed, so a given URL's bytes never change.
+        // Never overwrite (18 Dec 2026): paths are content-addressed, so an existing
+        // object already holds these exact bytes. Not overwriting means clubs need no
+        // update/delete rights on storage, only "add to my club's folder".
+        upsert: false,
         cacheControl: '31536000',
       });
-    if (error) return value;
+    // Same bytes uploaded before: that's success, not a failure to fall back from.
+    const alreadyThere =
+      !!error && (/already exists/i.test(error.message) || String((error as any).statusCode) === '409');
+    if (error && !alreadyThere) return value;
     const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
     return data?.publicUrl || value;
   } catch {

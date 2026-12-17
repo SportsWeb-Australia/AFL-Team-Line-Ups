@@ -480,6 +480,30 @@ export async function resolveClubIdFromSportsWeb(sw1ClubId: string): Promise<str
  * first fixture that resolves under the given options (so with publishedOnly it
  * skips drafts and lands on the most recent LIVE team).
  */
+/**
+ * A club plus the rows merged into it (clubs.merged_into, 18 Dec 2026): one real club
+ * that ended up split over several rows - Geelong AFL Masters is four. This replaces
+ * matching clubs by NAME, which also swept in any unrelated club sharing the name.
+ * Any member's id resolves to the whole family, so every old embed link keeps working.
+ */
+async function clubFamilyIds(clubId: string): Promise<string[]> {
+  if (!supabase) return [clubId];
+  const sb = supabase;
+  const { data: row, error } = await sb.from('clubs').select('id, merged_into').eq('id', clubId).maybeSingle();
+  if (error) {
+    // Only before membership-A2 is applied (no merged_into column). Release order puts A2 first.
+    console.error('Club family lookup failed; using this club only', error);
+    return [clubId];
+  }
+  const root = ((row as any)?.merged_into as string | null) ?? clubId;
+  const { data: family, error: e2 } = await sb
+    .from('clubs')
+    .select('id')
+    .or(`id.eq.${root},merged_into.eq.${root}`);
+  if (e2 || !family?.length) return [root];
+  return (family as any[]).map((r) => r.id as string);
+}
+
 export async function loadLatestForClubGrade(
   clubId: string,
   grade: string | null,
@@ -487,16 +511,15 @@ export async function loadLatestForClubGrade(
 ): Promise<LoadedSheet | null> {
   if (!supabase) throw new Error('Database is not configured.');
   const sb = supabase;
-  // Match by club NAME so the embed still resolves the grade even if the team ended
-  // up under a duplicate club row. Falls back to the club id if the name can't be read.
-  const { data: clubRow } = await sb.from('clubs').select('name').eq('id', clubId).maybeSingle();
-  const clubName = (clubRow as any)?.name as string | undefined;
+  // By club family, not NAME (18 Dec 2026). Name matching could show - and then save
+  // into - an unrelated club that shares the name.
+  const family = await clubFamilyIds(clubId);
   let q = sb
     .from('fixtures')
-    .select('id, created_at, team:teams!inner ( name, club:clubs!inner ( name, id ) )')
+    .select('id, created_at, team:teams!inner ( name, club_id )')
+    .in('team.club_id', family)
     .order('created_at', { ascending: false })
     .limit(20);
-  q = clubName ? q.eq('team.club.name', clubName) : q.eq('team.club_id', clubId);
   if (grade) q = q.eq('team.name', grade);
   const { data, error } = await q;
   if (error) throw error;
@@ -651,25 +674,15 @@ export interface SavedSheet {
 export async function listSavedSheets(clubId: string | null): Promise<SavedSheet[]> {
   if (!supabase || !clubId) return [];
   const sb = supabase;
-  // Resolve the club's NAME and match by name, so teams that ended up under a
-  // duplicate club row (e.g. the name was typed slightly differently when the
-  // grade was first set up) still appear in the recall list rather than going
-  // missing. Same-named clubs are treated as one here.
-  const { data: club } = await sb.from('clubs').select('name').eq('id', clubId).maybeSingle();
-  const clubName = (club as any)?.name as string | undefined;
-
-  const run = (withDateText: boolean, byName: boolean) => {
-    const cols = `id, round,${withDateText ? ' match_date_text,' : ''} opponent_name, opponent_logo_url, venue:venues ( name ), created_at, team:teams!inner ( name, club:clubs!inner ( name ) )`;
-    let q = sb.from('fixtures').select(cols);
-    q = byName && clubName ? q.eq('team.club.name', clubName) : q.eq('team.club_id', clubId);
-    return q.order('created_at', { ascending: false });
+  // By club family, not NAME (18 Dec 2026): name matching merged every same-named club.
+  const family = await clubFamilyIds(clubId);
+  const run = (withDateText: boolean) => {
+    const cols = `id, round,${withDateText ? ' match_date_text,' : ''} opponent_name, opponent_logo_url, venue:venues ( name ), created_at, team:teams!inner ( name, club_id )`;
+    return sb.from('fixtures').select(cols).in('team.club_id', family).order('created_at', { ascending: false });
   };
 
-  let res = await run(true, !!clubName);
-  if (res.error && /match_date_text/i.test(res.error.message)) res = await run(false, !!clubName);
-  // If the name-based query somehow fails, fall back to the original club-id query.
-  if (res.error) res = await run(true, false);
-  if (res.error && /match_date_text/i.test(res.error.message)) res = await run(false, false);
+  let res = await run(true);
+  if (res.error && /match_date_text/i.test(res.error.message)) res = await run(false);
   if (res.error) return [];
 
   const rows = ((res.data as any[]) ?? []).map((f) => ({
@@ -707,13 +720,8 @@ export async function listClubPlayers(clubId: string | null): Promise<ClubPlayer
   if (!supabase || !clubId) return [];
   const sb = supabase;
   try {
-    // 1) Resolve every team at this club. Match by club NAME (like the recall
-    // list) so teams that ended up under a duplicate club row still count.
-    const { data: club } = await sb.from('clubs').select('name').eq('id', clubId).maybeSingle();
-    const clubName = (club as any)?.name as string | undefined;
-    let teamsQ = sb.from('teams').select('id, club:clubs!inner ( name )');
-    teamsQ = clubName ? teamsQ.eq('club.name', clubName) : teamsQ.eq('club_id', clubId);
-    const { data: teams } = await teamsQ;
+    // 1) Every team at this club (and rows merged into it), not matched by name (18 Dec 2026).
+    const { data: teams } = await sb.from('teams').select('id').in('club_id', await clubFamilyIds(clubId));
     const teamIds = ((teams as any[]) ?? []).map((t) => t.id).filter(Boolean);
     if (teamIds.length === 0) return [];
 
@@ -759,7 +767,9 @@ function slug(value: string | null | undefined, fallback: string): string {
  * Returns a copy of the sheet with every inlined base64 image replaced by a
  * Storage link. Uploads run concurrently; anything already a link is left alone.
  */
-async function imagesToStorage(d: TeamSheetData): Promise<TeamSheetData> {
+async function imagesToStorage(d: TeamSheetData, clubId: string): Promise<TeamSheetData> {
+  // Every upload lives under the club's own folder (18 Dec 2026), so storage rules can
+  // say "you may add images to your club's folder" and nothing else.
   const jobs: Promise<void>[] = [];
   const move = (
     read: () => string | null | undefined,
@@ -768,7 +778,7 @@ async function imagesToStorage(d: TeamSheetData): Promise<TeamSheetData> {
     key: string,
   ) => {
     if (!isDataUrl(read())) return;
-    jobs.push(putImage(read(), folder, key).then(write));
+    jobs.push(putImage(read(), `${clubId}/${folder}`, key).then(write));
   };
 
   const next: TeamSheetData = {
@@ -829,7 +839,7 @@ async function imagesToStorage(d: TeamSheetData): Promise<TeamSheetData> {
     logos.forEach((logo, i) => {
       if (!isDataUrl(logo)) return;
       jobs.push(
-        putImage(logo, 'competitions', `${slug(next.match.competition, 'comp')}-${i}`).then((u) => {
+        putImage(logo, `${clubId}/competitions`, `${slug(next.match.competition, 'comp')}-${i}`).then((u) => {
           if (typeof u === 'string') logos[i] = u;
         }),
       );
@@ -875,11 +885,16 @@ export async function saveTeamSheet(
   // data URL inlined into the row. Done once here rather than at each of the ten
   // write sites. Values that are already links pass through untouched, and an
   // upload that fails falls back to the original, so a save never loses an image.
-  d = await imagesToStorage(d);
+  // 1. club — ALWAYS the club the editor was opened for, by id (18 Dec 2026). It used
+  //    to find-or-create by NAME, which attached a save to whichever club happened to
+  //    share the name (four "Geelong" rows; a Dookie draft once saved as "Riverton
+  //    Hawks"). No id = no save: the editor must pick a club first.
+  const clubId = refs.clubId;
+  if (!clubId) {
+    throw new Error('Choose your club at the top of the editor first, then save.');
+  }
+  d = await imagesToStorage(d, clubId);
 
-  // 1. club — find-or-create by NAME so a club's saved teams always live under
-  //    the one club row (across sessions too). Without this, every fresh save
-  //    created a brand-new club, so the recall list only ever showed the last one.
   const clubFields = {
     name: d.club.name || 'My Club',
     short_name: d.club.shortName ?? null,
@@ -888,29 +903,17 @@ export async function saveTeamSheet(
     ink_color: d.club.inkColor ?? '#0c2340',
     logo_url: d.club.logoUrl ?? null,
   };
-  let clubId: string;
   {
-    let existingId = refs.clubId ?? null;
-    if (!existingId) {
-      const { data: found } = await supabase
-        .from('clubs')
-        .select('id')
-        .eq('name', clubFields.name)
-        .limit(1);
-      if (found && found.length) existingId = (found[0] as any).id;
-    }
-    if (existingId) {
-      const { error: ue } = await supabase.from('clubs').update(clubFields).eq('id', existingId);
-      if (ue) throw ue;
-      clubId = existingId;
-    } else {
-      const { data: c, error: e1 } = await supabase
-        .from('clubs')
-        .insert(clubFields)
-        .select('id')
-        .single();
-      if (e1) throw e1;
-      clubId = (c as any).id as string;
+    // .select() so a refused update (0 rows, no error under row-level security) is
+    // caught here instead of looking like a successful save.
+    const { data: updated, error: ue } = await supabase
+      .from('clubs')
+      .update(clubFields)
+      .eq('id', clubId)
+      .select('id');
+    if (ue) throw ue;
+    if (!updated || updated.length === 0) {
+      throw Object.assign(new Error('new row violates row-level security policy for table "clubs"'), { code: '42501' });
     }
   }
 
@@ -1456,4 +1459,43 @@ export async function getClubEntitlement(
   }
   const row = Array.isArray(data) ? data[0] : data;
   return row ? { entitled: !!row.entitled, source: row.source, reason: row.reason } : null;
+}
+
+/** One club the signed-in login may work on. `role` is 'staff' for SportsWeb staff (every club). */
+export interface MyClub {
+  clubId: string;
+  name: string;
+  role: 'owner' | 'editor' | 'staff';
+  entitled: boolean;
+}
+
+/**
+ * The clubs this login belongs to (club_members), or every club for SportsWeb staff.
+ * Straight from the database's my_clubs() (18 Dec 2026), so the editor never decides
+ * which club someone is from a name they typed. Throws if the database refuses, so a
+ * caller can't mistake "couldn't check" for "no clubs".
+ */
+export async function listMyClubs(): Promise<MyClub[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc('my_clubs');
+  if (error) throw error;
+  return ((data as any[]) ?? []).map((r) => ({
+    clubId: r.club_id as string,
+    name: (r.name as string) ?? 'Unnamed club',
+    role: r.role as MyClub['role'],
+    entitled: !!r.entitled,
+  }));
+}
+
+/**
+ * Create a brand-new club, on purpose, by name. Staff only once the membership rules
+ * are on (step D). Never matches an existing club by name: two real clubs can share one.
+ */
+export async function createClub(name: string): Promise<string> {
+  if (!supabase) throw new Error('Database is not configured.');
+  const clean = name.trim();
+  if (!clean) throw new Error('Give the new club a name.');
+  const { data, error } = await supabase.from('clubs').insert({ name: clean }).select('id').single();
+  if (error) throw error;
+  return (data as any).id as string;
 }

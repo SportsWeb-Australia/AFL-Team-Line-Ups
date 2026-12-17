@@ -555,7 +555,8 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
     setUnavailable([]);
     setMatch((m) => ({ ...m, round: '', opponent: '', date: '', result: undefined }));
     setSelectedPlayerId(null);
-    setDbRefs(EMPTY_REFS);
+    // Same club, new team: keep the club id so the save lands under this club (18 Dec 2026).
+    setDbRefs((r) => ({ ...EMPTY_REFS, clubId: r.clubId }));
     setDbState('idle');
     setDbMsg('');
   }
@@ -595,8 +596,11 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
     // Load the whole bundled example (players, club, match, sponsors, line-up) so
     // it's self-consistent — and treat it as a fresh, unsaved team so a later Save
     // creates a new record rather than overwriting whatever was last loaded.
-    applyData(data);
-    setDbRefs(EMPTY_REFS);
+    // The example's players and match, but THIS club's name, colours and logo: a save
+    // goes to the open club by id, so it must not rename it to the demo club (18 Dec 2026;
+    // on 27 Oct a Dookie draft was saved as "Riverton Hawks").
+    applyData(dbRefs.clubId ? { ...data, club } : data);
+    setDbRefs((r) => ({ ...EMPTY_REFS, clubId: r.clubId }));
     setDbState('idle');
     setDbMsg('');
   }
@@ -1204,8 +1208,10 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
           return;
         }
       }
+      // Entitled (or couldn't tell) but still refused: this login isn't one of the club's
+      // people (18 Dec 2026, club membership).
       const errText = blocked
-        ? "Can't save — this club doesn't currently have access to Team Line-Ups."
+        ? "Can't save — this login isn't connected to this club. Choose your own club at the top, or ask SportsWeb to connect you."
         : err?.message ?? 'Could not save to the database.';
       setDbMsg(errText);
       setSaveNote({ tone: 'err', text: `Not saved. ${errText} Your team is kept on this device; nothing is lost - tell SportsWeb if it keeps happening.` });
