@@ -3,8 +3,8 @@ import { createClub, type MyClub } from '../lib/source';
 
 /**
  * Which club the editor is working on (18 Dec 2026). The list comes from the
- * database (my_clubs()): a club login sees its own club(s), SportsWeb staff see
- * every club and can make a new one. Switching reloads the editor for that club,
+ * database (my_clubs()). Shown to SportsWeb staff only, who see every club and can
+ * make a new one; a club login has no picker and always opens its home club. Switching reloads the editor for that club,
  * so nothing from one club can be saved into another.
  */
 export const LAST_CLUB_KEY = 'lineups-last-club';
@@ -24,7 +24,8 @@ const NEW = '__new__';
 export default function ClubPicker({ clubs, current }: { clubs: MyClub[]; current: string | null }) {
   const [busy, setBusy] = useState(false);
   const isStaff = clubs.some((c) => c.role === 'staff');
-  if (clubs.length < 2 && !isStaff) return null;
+  // SportsWeb staff only. A club login is locked to its home club and never sees a list.
+  if (!isStaff) return null;
 
   async function onChange(value: string) {
     if (value === NEW) {

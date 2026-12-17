@@ -57,7 +57,7 @@ import {
   type ClubPlayer,
 } from '../lib/source';
 import { isSupabaseConfigured } from '../lib/supabase';
-import { PUBLISH_TARGET_LABEL } from '../lib/config';
+import { ADMIN_PARTNER_BANNER, PUBLISH_TARGET_LABEL } from '../lib/config';
 import '../styles/teamsheet.css';
 
 export interface TeamSheetProps {
@@ -1866,7 +1866,7 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
         holdPlayer(null);
       }}
     >
-      {admin && (
+      {admin && ADMIN_PARTNER_BANNER && (
         <div className="sw1-swhead">
           <a
             className="sw1-swhead__brand"

@@ -64,8 +64,21 @@ export default function App() {
     listMyClubs()
       .then((list) => {
         if (!active) return;
-        // No club in the address yet: open the last one used here, else the first.
-        if (!hasTarget && list.length > 0) {
+        // A club login works on its home club only (Carson, 18 Dec 2026: "No club should see
+        // any other club"). Whatever the address says, it is put back to the home club, so a
+        // pasted or edited link can't open another club in the editor. (Step D enforces the
+        // same in the database.) Staff keep the picker and the last-used club.
+        const isStaff = list.some((c) => c.role === 'staff');
+        const current = params.get('club');
+        if (!isStaff && list.length > 0 && !(current && list.some((c) => c.clubId === current) && !params.has('sw1club'))) {
+          const qp = new URLSearchParams(window.location.search);
+          qp.delete('fixture');
+          qp.delete('sw1club');
+          qp.delete('grade');
+          qp.set('club', list[0].clubId);
+          window.history.replaceState({}, '', `${window.location.pathname}?${qp.toString()}${window.location.hash}`);
+        } else if (!hasTarget && list.length > 0) {
+          // Staff with no club in the address: the last one used here, else the first.
           let last: string | null = null;
           try { last = localStorage.getItem(LAST_CLUB_KEY); } catch { /* storage unavailable */ }
           const pick = list.find((c) => c.clubId === last)?.clubId ?? list[0].clubId;

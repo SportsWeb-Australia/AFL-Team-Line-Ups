@@ -70,3 +70,14 @@ export const REQUIRE_AUTH = (import.meta.env.VITE_REQUIRE_AUTH as string | undef
 export const VOICE_SELECTION =
   new URLSearchParams(window.location.search).get('voice') === '1' ||
   (import.meta.env.VITE_VOICE_SELECTION as string | undefined) === 'true';
+
+/**
+ * Partner banner at the top of the editor (18 Dec 2026, Carson): OFF. The slot is kept
+ * for a corporate partner / sponsor to be sold into clubs later. The current content is
+ * the SportsWeb 360 promo.
+ *   - Everyone:        VITE_ADMIN_PARTNER_BANNER=true (Vercel env var) and redeploy.
+ *   - Just a preview:  add ?partner=1 to the editor URL.
+ */
+export const ADMIN_PARTNER_BANNER =
+  new URLSearchParams(window.location.search).get('partner') === '1' ||
+  (import.meta.env.VITE_ADMIN_PARTNER_BANNER as string | undefined) === 'true';
