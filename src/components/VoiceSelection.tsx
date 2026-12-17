@@ -13,7 +13,7 @@ import { parseSelection, TARGET_LABEL, type PlayerRef, type VoiceAction, type Vo
  * copied from a group chat goes through the same path.
  */
 
-type SR = {
+export type SR = {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
@@ -24,7 +24,7 @@ type SR = {
   onerror: ((e: any) => void) | null;
 };
 
-function getRecognizer(): (new () => SR) | null {
+export function getRecognizer(): (new () => SR) | null {
   const w = window as any;
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }

@@ -57,7 +57,8 @@ import {
   type ClubPlayer,
 } from '../lib/source';
 import { isSupabaseConfigured } from '../lib/supabase';
-import { ADMIN_PARTNER_BANNER, PUBLISH_TARGET_LABEL } from '../lib/config';
+import { ADMIN_PARTNER_BANNER, AI_TEAM_ENTRY, PUBLIC_ASK, PUBLISH_TARGET_LABEL } from '../lib/config';
+import AskWidget, { EDITOR_HELP, TEAM_ROUTES, teamChunks } from './AskWidget';
 import '../styles/teamsheet.css';
 
 export interface TeamSheetProps {
@@ -1258,7 +1259,7 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
     });
   }
 
-  function importPlayers(rows: { number: string; name: string; headshotUrl?: string }[]) {
+  function importPlayers(rows: { number: string; name: string; headshotUrl?: string; profileUrl?: string }[]) {
     setPlayers((prev) => [
       ...prev,
       ...rows.map((r) => ({
@@ -1267,8 +1268,14 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
         number: r.number,
         name: r.name,
         headshotUrl: r.headshotUrl || undefined,
+        profileUrl: r.profileUrl || undefined,
       })),
     ]);
+  }
+
+  /** Fill in a player's photo / website profile link (AI website import, 18 Dec 2026). */
+  function patchPlayer(id: string, patch: { headshotUrl?: string; profileUrl?: string }) {
+    setPlayers((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   }
 
   /** Players from SportsWeb One: linked by their SW1 id so they can be recognised if brought in again. */
@@ -1985,6 +1992,8 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
             positions={positions}
             followers={followers}
             onQuickPlace={quickPlace}
+            onTakeOff={(id: string) => (pushUndo(), clearEverywhere(id))}
+            onPatchPlayer={patchPlayer}
             visualMode={visualMode}
             selectedPlayerId={focusedPlayerId}
             onVisualMode={setVisualMode}
@@ -2336,6 +2345,26 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
         </div>
       )}
 
+      {admin && AI_TEAM_ENTRY && (
+        <AskWidget
+          title="Ask for help"
+          placeholder="e.g. how do I add sponsors?"
+          chunks={EDITOR_HELP}
+          none="I couldn't find that in the help. Try other words, or use Chat with the SportsWeb team in the Quick Start guide."
+          welfare={['If anyone is in danger right now, call 000.', 'For a safeguarding concern, speak to your club’s safeguarding officer or president.']}
+        />
+      )}
+      {!admin && PUBLIC_ASK && (
+        <AskWidget
+          floating={false}
+          title="Ask about this team"
+          placeholder="e.g. is Smith playing? where's the game?"
+          chunks={teamChunks({ clubName: club?.name ?? '', match, players, positions, followers, interchange, emergencies })}
+          routes={TEAM_ROUTES}
+          none="I can only answer about this team and game: who's named, where they're playing, and when and where the game is. That name or question isn't in this team."
+          welfare={['If anyone is in danger right now, call 000.', 'For a safeguarding concern, please contact the club directly.']}
+        />
+      )}
     </div>
   );
 }

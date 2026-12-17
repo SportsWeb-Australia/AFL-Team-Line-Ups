@@ -89,6 +89,8 @@ export interface Player {
   /** Optional artwork. If absent, the plate falls back to a club-coloured token. */
   jumperImageUrl?: string | null;
   headshotUrl?: string | null;
+  /** Link to the player's profile on the club's own website (players.profile_url). */
+  profileUrl?: string | null;
   /** Optional individual player sponsor (e.g. milestone round). */
   sponsor?: string | null;
   status?: PlayerStatus[];

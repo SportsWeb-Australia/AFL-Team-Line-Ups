@@ -92,3 +92,13 @@ export const ADMIN_PARTNER_BANNER =
 export const AI_TEAM_ENTRY =
   new URLSearchParams(window.location.search).get('ai') === '1' ||
   (import.meta.env.VITE_AI_TEAM_ENTRY as string | undefined) === 'true';
+
+/**
+ * "Ask about this team" chat under the public team (18 Dec 2026). Quotes only the published
+ * team and game details; no AI, nothing stored. OFF until Carson switches it on.
+ *   - Everyone:        VITE_PUBLIC_ASK=true (Vercel env var) and redeploy.
+ *   - One embed/page:  add ?ask=1 to the public or embed URL.
+ */
+export const PUBLIC_ASK =
+  new URLSearchParams(window.location.search).get('ask') === '1' ||
+  (import.meta.env.VITE_PUBLIC_ASK as string | undefined) === 'true';

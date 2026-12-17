@@ -78,6 +78,8 @@ interface Props {
   positions: Partial<Record<PositionKey, string>>;
   followers?: string[];
   onQuickPlace: (id: string, target: QuickTarget) => void;
+  /** Take a player off the team (back to the squad list). */
+  onTakeOff?: (id: string) => void;
   visualMode: VisualMode;
   selectedPlayerId: string | null;
   onVisualMode: (m: VisualMode) => void;
@@ -131,7 +133,8 @@ interface Props {
   onRemoveCompetitionLogo?: (index: number) => void;
   onSelect: (id: string) => void;
   onAddPlayer: (number: string, name: string) => string | void;
-  onImport: (rows: { number: string; name: string; headshotUrl?: string }[]) => void;
+  onImport: (rows: { number: string; name: string; headshotUrl?: string; profileUrl?: string }[]) => void;
+  onPatchPlayer?: (id: string, patch: { headshotUrl?: string; profileUrl?: string }) => void;
   /** Players brought in from SportsWeb One (the club was opened from SW1). */
   onImportSW1?: (rows: SW1ImportRow[]) => void;
   onSetAvailability: (id: string, reason: PlayerStatus | null) => void;
@@ -225,6 +228,7 @@ export default function AdminPanel({
   positions,
   followers,
   onQuickPlace,
+  onTakeOff,
   visualMode,
   selectedPlayerId,
   onVisualMode,
@@ -267,6 +271,7 @@ export default function AdminPanel({
   onSelect,
   onAddPlayer,
   onImport,
+  onPatchPlayer,
   onImportSW1,
   onSetAvailability,
   onSetRole,
@@ -1586,6 +1591,10 @@ export default function AdminPanel({
         <AiTeamEntry
           clubId={clubId}
           players={players}
+          location={squadLocation}
+          onTakeOff={onTakeOff}
+          onImport={onImport}
+          onPatchPlayer={onPatchPlayer}
           onAddPlayer={onAddPlayer}
           onQuickPlace={onQuickPlace}
           onSetRole={onSetRole}

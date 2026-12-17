@@ -225,7 +225,7 @@ export async function loadTeamSheet(
         .select(
           `position_key, bench_area, sort_order${withStatus ? ', status' : ''},
            player:players ( id, number, first_name, last_name, display_name,
-                            headshot_url, jumper_image_url, headshot_position )`,
+                            headshot_url, jumper_image_url, headshot_position, profile_url )`,
         )
         .eq('lineup_id', (lineup as any).id)
         .order('sort_order');
@@ -246,6 +246,7 @@ export async function loadTeamSheet(
         number: p.number ?? '',
         name: p.display_name ?? `${p.first_name} ${p.last_name}`,
         headshotUrl: p.headshot_url ?? undefined,
+        profileUrl: p.profile_url ?? undefined,
         jumperImageUrl: p.jumper_image_url ?? undefined,
         headshotPosition: parsePosition(p.headshot_position),
         sourceType: 'standalone',
@@ -300,7 +301,7 @@ export async function loadTeamSheet(
         const { data: roster } = await supabase
           .from('players')
           .select(
-            'id, number, first_name, last_name, display_name, headshot_url, jumper_image_url, headshot_position',
+            'id, number, first_name, last_name, display_name, headshot_url, jumper_image_url, headshot_position, profile_url',
           )
           .in('id', missing);
         for (const p of (roster as any[]) ?? []) {
@@ -310,6 +311,7 @@ export async function loadTeamSheet(
             number: p.number ?? '',
             name: p.display_name ?? `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim(),
             headshotUrl: p.headshot_url ?? undefined,
+            profileUrl: p.profile_url ?? undefined,
             jumperImageUrl: p.jumper_image_url ?? undefined,
             headshotPosition: parsePosition(p.headshot_position),
             sourceType: 'standalone',
@@ -704,6 +706,7 @@ export interface ClubPlayer {
   number: string;
   name: string;
   headshotUrl?: string;
+  profileUrl?: string;
   jumperImageUrl?: string;
   headshotPosition?: ArtPosition;
 }
@@ -731,7 +734,7 @@ export async function listClubPlayers(clubId: string | null): Promise<ClubPlayer
     const { data } = await sb
       .from('lineup_positions')
       .select(
-        `player:players ( id, number, first_name, last_name, display_name, headshot_url, jumper_image_url, headshot_position ),
+        `player:players ( id, number, first_name, last_name, display_name, headshot_url, jumper_image_url, headshot_position, profile_url ),
          lineup:lineups!inner ( fixture:fixtures!inner ( team_id ) )`,
       )
       .in('lineup.fixture.team_id', teamIds);
@@ -746,6 +749,7 @@ export async function listClubPlayers(clubId: string | null): Promise<ClubPlayer
         number: p.number ?? '',
         name: p.display_name ?? `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim(),
         headshotUrl: p.headshot_url ?? undefined,
+        profileUrl: p.profile_url ?? undefined,
         jumperImageUrl: p.jumper_image_url ?? undefined,
         headshotPosition: parsePosition(p.headshot_position),
       });
@@ -1137,6 +1141,7 @@ export async function saveTeamSheet(
         last_name: last,
         display_name: p.name,
         headshot_url: p.headshotUrl ?? null,
+      profile_url: p.profileUrl ?? null,
         jumper_image_url: p.jumperImageUrl ?? null,
         headshot_position: isCentred(p.headshotPosition) ? null : p.headshotPosition,
       };
@@ -1238,6 +1243,7 @@ export async function saveTeamSheet(
       last_name: last,
       display_name: p.name,
       headshot_url: p.headshotUrl ?? null,
+      profile_url: p.profileUrl ?? null,
       jumper_image_url: p.jumperImageUrl ?? null,
       headshot_position: isCentred(p.headshotPosition) ? null : p.headshotPosition,
     };

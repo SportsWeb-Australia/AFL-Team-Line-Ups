@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Player, PlayerStatus } from '../types';
 import { supabase } from '../lib/supabase';
 import { TARGET_LABEL, type VoiceTarget } from '../lib/voiceParse';
+import { getRecognizer, type SR } from './VoiceSelection';
+import WebsiteSquadImport from './WebsiteSquadImport';
 
 /**
  * AI team entry (Carson, 18 Dec 2026). Paste a list, type notes, or add a photo of the
@@ -19,7 +21,7 @@ interface AiItem {
   candidate_ids: string[];
   number: string;
   name: string;
-  target: VoiceTarget | 'none';
+  target: VoiceTarget | 'none' | 'out';
   roles: PlayerStatus[];
   status: PlayerStatus | 'none';
 }
@@ -34,6 +36,11 @@ const NEW = '__new__';
 interface Props {
   clubId: string | null;
   players: Player[];
+  /** Where each player is on the sheet now (position key, Interch, Emerg, …). */
+  location?: Map<string, string>;
+  onTakeOff?: (id: string) => void;
+  onImport: (rows: { number: string; name: string; headshotUrl?: string; profileUrl?: string }[]) => void;
+  onPatchPlayer?: (id: string, patch: { headshotUrl?: string; profileUrl?: string }) => void;
   onAddPlayer: (number: string, name: string) => string | void;
   onQuickPlace: (id: string, target: VoiceTarget) => void;
   onSetRole: (id: string, role: PlayerStatus, on: boolean) => void;
@@ -62,7 +69,7 @@ async function photoToBase64(file: File): Promise<{ mediaType: string; data: str
   }
 }
 
-export default function AiTeamEntry({ clubId, players, onAddPlayer, onQuickPlace, onSetRole, onSetAvailability }: Props) {
+export default function AiTeamEntry({ clubId, players, location, onTakeOff, onImport, onPatchPlayer, onAddPlayer, onQuickPlace, onSetRole, onSetAvailability }: Props) {
   const [text, setText] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,6 +78,33 @@ export default function AiTeamEntry({ clubId, players, onAddPlayer, onQuickPlace
   const [skip, setSkip] = useState<Set<number>>(new Set());
   const [choice, setChoice] = useState<Record<number, string>>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // Read it out: the browser's own speech recogniser (no audio leaves the device here);
+  // what it hears lands in the box, where a misheard name can be fixed before Read team.
+  const Recognizer = useMemo(getRecognizer, []);
+  const rec = useRef<SR | null>(null);
+  const [listening, setListening] = useState(false);
+  useEffect(() => () => rec.current?.stop(), []);
+  const listen = () => {
+    if (listening) return rec.current?.stop();
+    if (!Recognizer) return;
+    const r = new Recognizer();
+    r.lang = 'en-AU';
+    r.continuous = true;
+    r.interimResults = false;
+    r.onresult = (e: any) => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const said = String(e.results[i][0].transcript).trim();
+        if (e.results[i].isFinal && said) setText((t) => (t.trim() ? `${t.trim()}\n${said}` : said));
+      }
+    };
+    r.onerror = (e: any) =>
+      setMsg({ ok: false, text: e?.error === 'not-allowed' ? 'Microphone access is blocked. Allow it in the browser’s site settings, or type instead.' : 'Listening stopped.' });
+    r.onend = () => setListening(false);
+    rec.current = r;
+    setMsg(null);
+    r.start();
+    setListening(true);
+  };
 
   const byId = useMemo(() => new Map(players.map((p) => [p.id, p])), [players]);
   const label = (p?: Player) => (p ? `${p.number ? `#${p.number} ` : ''}${p.name}` : 'Unknown player');
@@ -96,7 +130,7 @@ export default function AiTeamEntry({ clubId, players, onAddPlayer, onQuickPlace
           clubId,
           text,
           image,
-          squad: players.filter((p) => p.name.trim()).map((p) => ({ id: p.id, number: p.number ?? '', name: p.name })),
+          squad: players.filter((p) => p.name.trim()).map((p) => ({ id: p.id, number: p.number ?? '', name: p.name, now: location?.get(p.id) ?? '' })),
         },
       });
       if (error) {
@@ -128,7 +162,8 @@ export default function AiTeamEntry({ clubId, players, onAddPlayer, onQuickPlace
         id = made;
         done++;
       }
-      if (it.target !== 'none') (onQuickPlace(id, it.target), done++);
+      if (it.target === 'out') { if (onTakeOff) (onTakeOff(id), done++); }
+      else if (it.target !== 'none') (onQuickPlace(id, it.target), done++);
       for (const r of it.roles) (onSetRole(id, r, true), done++);
       if (it.status !== 'none') (onSetAvailability(id, it.status), done++);
     });
@@ -141,7 +176,7 @@ export default function AiTeamEntry({ clubId, players, onAddPlayer, onQuickPlace
 
   const where = (it: AiItem) =>
     [
-      it.target !== 'none' ? TARGET_LABEL[it.target] : '',
+      it.target === 'out' ? 'Out of the team' : it.target !== 'none' ? TARGET_LABEL[it.target] : '',
       ...it.roles.map((r) => ROLE_LABEL[r]),
       it.status !== 'none' ? ROLE_LABEL[it.status] : '',
     ].filter(Boolean).join(' · ') || 'Squad';
@@ -153,8 +188,9 @@ export default function AiTeamEntry({ clubId, players, onAddPlayer, onQuickPlace
         <span className="sw1-voice__badge">Trial</span>
       </div>
       <p className="sw1-admin__hint">
-        Paste the team from a message, type notes, or add a photo of the selection board or sheet. You check every
-        player before anything changes. The list or photo is sent to our AI provider to be read, and isn&rsquo;t kept.
+        Paste the team from a message, read it out, type notes (&ldquo;same as last week but Smith out, Jones in at CHF&rdquo;),
+        or add a photo of the selection board or sheet. For a new round from last week&rsquo;s team, open last week and use
+        Clone to new round first. You check every player before anything changes. The list or photo is sent to our AI provider to be read, and isn&rsquo;t kept.
       </p>
       <label className="sw1-voice__box">
         <span>Team list or notes</span>
@@ -171,7 +207,12 @@ export default function AiTeamEntry({ clubId, players, onAddPlayer, onQuickPlace
         <input type="file" accept="image/*" capture="environment" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
       </label>
       <div className="sw1-voice__actions">
-        <button type="button" className="sw1-btn sw1-btn--primary" disabled={busy || (!text.trim() && !photo)} onClick={read}>
+        {Recognizer && (
+          <button type="button" className={`sw1-voice__mic${listening ? ' is-on' : ''}`} onClick={listen} aria-pressed={listening}>
+            🎤 {listening ? 'Stop' : 'Read it out'}
+          </button>
+        )}
+        <button type="button" className="sw1-btn sw1-btn--primary" disabled={busy || listening || (!text.trim() && !photo)} onClick={read}>
           {busy ? 'Reading…' : 'Read team'}
         </button>
       </div>
@@ -233,6 +274,7 @@ export default function AiTeamEntry({ clubId, players, onAddPlayer, onQuickPlace
         </div>
       )}
       {msg && <p className={`sw1-addmsg ${msg.ok ? 'is-ok' : 'is-err'}`}>{msg.text}</p>}
+      <WebsiteSquadImport clubId={clubId} players={players} onImport={onImport} onPatchPlayer={onPatchPlayer} />
     </div>
   );
 }

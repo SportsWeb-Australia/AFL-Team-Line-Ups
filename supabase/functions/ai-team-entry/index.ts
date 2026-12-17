@@ -24,7 +24,7 @@ const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as co
 
 const TARGETS = [
   'BPL', 'FB', 'BPR', 'HBL', 'CHB', 'HBR', 'WL', 'C', 'WR', 'HFL', 'CHF', 'HFR', 'FPL', 'FF', 'FPR',
-  'follower0', 'follower1', 'follower2', 'interchange', 'emergencies', 'none',
+  'follower0', 'follower1', 'follower2', 'interchange', 'emergencies', 'none', 'out',
 ];
 const ROLES = ['captain', 'vice-captain', 'debut', 'milestone'];
 const STATUSES = ['injured', 'concussion', 'suspended', 'personal', 'none'];
@@ -75,7 +75,10 @@ Positions (target):
 - Forward line: FPL forward pocket (left), FF full forward, FPR forward pocket (right)
 - Followers: follower0 ruck, follower1 ruck rover, follower2 rover
 - interchange (bench / interchange / "I/C"), emergencies (emergency / "emg"), none (named but no place given)
+- out: take this player off the team (dropped, "out", "omitted", "rested"); with an availability reason if one is given
 A selection board usually lists lines in order B, HB, C, HF, F, Foll, then interchange and emergencies; within a line of three, the order is left, centre, right.
+
+Changes to the current team: the squad list shows where each player is on the sheet now (usually last week's team). When the input describes changes ("same as last week", "Smith out, Jones in", "swap X and Y"), output ONLY the players whose place, role or availability changes; everyone else stays where they are. "Jones in for Smith" = Jones takes Smith's current place and Smith is out. A full list of the side replaces it: then also output "out" for players placed now who are not in the new list.
 
 Matching names to the squad:
 - Use the squad list given. Match on number and/or name, allowing nicknames, initials and misspellings only when exactly one squad player fits.
@@ -93,7 +96,7 @@ const cors = {
 const reply = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-type SquadPlayer = { id: string; number: string; name: string };
+type SquadPlayer = { id: string; number: string; name: string; now?: string };
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -138,7 +141,7 @@ Deno.serve(async (req) => {
   const squadText = squad.length
     ? squad
         .slice(0, MAX_SQUAD)
-        .map((p) => `${String(p.id)} | #${String(p.number ?? '').slice(0, 4)} | ${String(p.name ?? '').slice(0, 80)}`)
+        .map((p) => `${String(p.id)} | #${String(p.number ?? '').slice(0, 4)} | ${String(p.name ?? '').slice(0, 80)} | ${String(p.now || 'not selected').slice(0, 20)}`)
         .join('\n')
     : '(the squad is empty - every player will be new)';
 
@@ -146,7 +149,7 @@ Deno.serve(async (req) => {
   if (image?.data) content.push({ type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.data } });
   content.push({
     type: 'text',
-    text: `Squad list (id | number | name):\n${squadText}\n\n${
+    text: `Squad list (id | number | name | on the sheet now):\n${squadText}\n\n${
       text ? `Selection to read:\n<selection>\n${text}\n</selection>` : 'Read the selection in the photo above.'
     }`,
   });
