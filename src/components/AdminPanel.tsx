@@ -12,7 +12,8 @@ import PlayerPlate from './PlayerPlate';
 type JumperOffset = { x: number; y: number };
 import { ImportFromFixturesLadder } from './ImportFromFixturesLadder';
 import { ImportFromSportsWebOne, type SW1ImportRow } from './ImportFromSportsWebOne';
-import { SHOW_EMBED, SHOW_PLAYING_LIST, VOICE_SELECTION } from '../lib/config';
+import { AI_TEAM_ENTRY, SHOW_EMBED, SHOW_PLAYING_LIST, VOICE_SELECTION } from '../lib/config';
+import AiTeamEntry from './AiTeamEntry';
 import VoiceSelection from './VoiceSelection';
 import appLogo from '../assets/app-logo.png';
 
@@ -69,6 +70,8 @@ function savedSheetLabel(s: SavedSheet): string {
 }
 
 interface Props {
+  /** The open club (for AI team entry's permission check). */
+  clubId?: string | null;
   players: Player[];
   squadLocation: Map<string, string>;
   fieldSlots: SlotDef[];
@@ -215,6 +218,7 @@ function readAsDataUrl(file: File): Promise<string> {
 const SW1_CLUB = new URLSearchParams(window.location.search).get('sw1club')?.trim() || '';
 
 export default function AdminPanel({
+  clubId = null,
   players,
   squadLocation,
   fieldSlots,
@@ -1577,6 +1581,17 @@ export default function AdminPanel({
         <a href={HEADSHOT_GUIDE_URL} target="_blank" rel="noopener noreferrer">See our headshot guide</a>{' '}
         for the right size, framing and background.
       </p>
+
+      {AI_TEAM_ENTRY && (
+        <AiTeamEntry
+          clubId={clubId}
+          players={players}
+          onAddPlayer={onAddPlayer}
+          onQuickPlace={onQuickPlace}
+          onSetRole={onSetRole}
+          onSetAvailability={onSetAvailability}
+        />
+      )}
 
       {VOICE_SELECTION && (
         <VoiceSelection

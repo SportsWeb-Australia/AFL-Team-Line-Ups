@@ -81,3 +81,14 @@ export const VOICE_SELECTION =
 export const ADMIN_PARTNER_BANNER =
   new URLSearchParams(window.location.search).get('partner') === '1' ||
   (import.meta.env.VITE_ADMIN_PARTNER_BANNER as string | undefined) === 'true';
+
+/**
+ * AI team entry (18 Dec 2026, Carson): read a pasted list or a photo of the selection board.
+ * Each use costs an AI call, so it's OFF for clubs until Carson switches it on.
+ *   - Everyone:        VITE_AI_TEAM_ENTRY=true (Vercel env var) and redeploy.
+ *   - Just a preview:  add ?ai=1 to the editor URL.
+ * Needs the ai-team-entry Edge Function deployed and its ANTHROPIC_API_KEY secret set.
+ */
+export const AI_TEAM_ENTRY =
+  new URLSearchParams(window.location.search).get('ai') === '1' ||
+  (import.meta.env.VITE_AI_TEAM_ENTRY as string | undefined) === 'true';

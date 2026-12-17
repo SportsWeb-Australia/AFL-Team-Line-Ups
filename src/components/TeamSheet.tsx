@@ -1978,6 +1978,7 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
         {admin && (
           <div className="sw1-adminbar">
           <AdminPanel
+            clubId={dbRefs.clubId}
             players={players}
             squadLocation={playerLocation}
             fieldSlots={slots}
