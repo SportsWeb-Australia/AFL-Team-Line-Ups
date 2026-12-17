@@ -75,7 +75,7 @@ Positions (target):
 - Forward line: FPL forward pocket (left), FF full forward, FPR forward pocket (right)
 - Followers: follower0 ruck, follower1 ruck rover, follower2 rover
 - interchange (bench / interchange / "I/C"), emergencies (emergency / "emg"), none (named but no place given)
-A selection board usually lists lines in order B, HB, C, HF, F, Foll, then interchange and emergencies; within a line of three, the order is left, centre, right. "Same as last week" style notes refer to the squad list's current positions.
+A selection board usually lists lines in order B, HB, C, HF, F, Foll, then interchange and emergencies; within a line of three, the order is left, centre, right.
 
 Matching names to the squad:
 - Use the squad list given. Match on number and/or name, allowing nicknames, initials and misspellings only when exactly one squad player fits.
@@ -172,9 +172,8 @@ Deno.serve(async (req) => {
     const items = (Array.isArray(parsed.items) ? parsed.items : []).map((it: any) => {
       const candidates = (it.candidate_ids ?? []).filter((id: string) => ids.has(id));
       let match = it.match;
-      let player_id = ids.has(it.player_id) ? it.player_id : '';
+      const player_id = ids.has(it.player_id) ? it.player_id : '';
       if (match === 'existing' && !player_id) match = candidates.length ? 'unsure' : 'new';
-      if (match === 'unsure' && candidates.length === 1) (match = 'existing'), (player_id = candidates[0]);
       return { ...it, match, player_id, candidate_ids: match === 'unsure' ? candidates : [] };
     });
     console.log('ai-team-entry', { clubId, items: items.length, image: !!image?.data, usage: response.usage });
