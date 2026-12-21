@@ -48,7 +48,7 @@ export const HELP_GUIDE = `
 
 ## Step 2: Team Squad, adding players | add player squad number name bulk import paste list remove edit rename delete
 - Open 2 Team Squad. Type a number (optional) and the player's name, then press Add. You can add the number later.
-- Bulk import: press Bulk import, paste one player per line as number, name (optionally , photo address), then Import players. Each line needs a number and a name; lines without a number are skipped, so add those players one at a time with Add.
+- Bulk import: press Bulk import, paste one player per line as number, name (optionally , photo address), then Import players. The number is optional: a line with just a name adds that player without a number.
 - Edit a player with ✎ next to their name: change Jumper No. or Player name (changes save as you type), add a headshot, then press Done.
 - Remove a player from the squad with ✕ on their row.
 - Find a player: when the squad is long, search by name. It also lists players From other teams at your club; press + Add to bring one across.

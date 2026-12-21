@@ -658,12 +658,25 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
   // "Progress you can feel": the five things that make a team ready. Each ticks
   // only when genuinely satisfied, so the checklist never lies.
   const [noSponsors, setNoSponsors] = useState(false);
+  // A club whose real colours ARE the starting navy and gold says so with a tick
+  // box (the database starts every club on those colours, so "saved" can't tell
+  // them apart). Remembered per club on this device.
+  const coloursOkKey = `sw1-colours-ok:${dbRefs.clubId ?? club.name}`;
+  const [coloursConfirmed, setColoursConfirmedState] = useState(false);
+  useEffect(() => {
+    try { setColoursConfirmedState(localStorage.getItem(coloursOkKey) === '1'); } catch { /* private mode */ }
+  }, [coloursOkKey]);
+  const setColoursConfirmed = (v: boolean) => {
+    setColoursConfirmedState(v);
+    try { v ? localStorage.setItem(coloursOkKey, '1') : localStorage.removeItem(coloursOkKey); } catch { /* private mode */ }
+  };
   const progress = (() => {
     const DEF_P = '#0c2340'; // sample default navy
     const DEF_S = '#f5b301'; // sample default gold
-    const coloursSet =
-      (club.primaryColor || '').toLowerCase() !== DEF_P ||
-      (club.secondaryColor || '').toLowerCase() !== DEF_S;
+    const coloursDefault =
+      (club.primaryColor || '').toLowerCase() === DEF_P &&
+      (club.secondaryColor || '').toLowerCase() === DEF_S;
+    const coloursSet = !coloursDefault || coloursConfirmed;
     const realBanners = (sponsors?.rotating ?? []).filter(
       (s) => s.bannerUrl || s.logoUrl || (s.name && !/^banner \d+$/i.test(s.name.trim())),
     ).length;
@@ -679,7 +692,7 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
     // never shows the impossible "published but no side picked" state.
     const step5 = publishStatus === 'live' && step1 && step2 && step3 && step4;
     const done = [step1, step2, step3, step4, step5].filter(Boolean).length;
-    return { step1, step2, step3, step4, step5, done, total: 5 };
+    return { step1, step2, step3, step4, step5, done, total: 5, coloursDefault };
   })();
   const [savedSheets, setSavedSheets] = useState<SavedSheet[]>([]);
   const [copyMsg, setCopyMsg] = useState('');
@@ -2066,6 +2079,8 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
             progress={progress}
             noSponsors={noSponsors}
             onNoSponsors={setNoSponsors}
+            coloursConfirmed={coloursConfirmed}
+            onColoursConfirmed={setColoursConfirmed}
             liveUrl={shareUrl()}
             onRotationMs={setRotationMs}
             rotationMs={sponsors?.rotationMs ?? 3800}

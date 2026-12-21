@@ -163,7 +163,12 @@ interface Props {
   progress?: {
     step1: boolean; step2: boolean; step3: boolean; step4: boolean; step5: boolean;
     done: number; total: number;
+    /** Colours are still the starting navy and gold. */
+    coloursDefault?: boolean;
   };
+  /** The club says navy and gold really are its colours (ticks step 1). */
+  coloursConfirmed?: boolean;
+  onColoursConfirmed?: (v: boolean) => void;
   noSponsors?: boolean;
   onNoSponsors?: (v: boolean) => void;
   /** Public link to the live published page, for the "View live page" action. */
@@ -296,6 +301,8 @@ export default function AdminPanel({
   progress,
   noSponsors,
   onNoSponsors,
+  coloursConfirmed,
+  onColoursConfirmed,
   liveUrl,
   onRotationMs,
   rotationMs = 3800,
@@ -381,28 +388,40 @@ export default function AdminPanel({
   };
 
   const importRows = () => {
-    const rows = bulk
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean)
+    const lines = bulk.split('\n').map((l) => l.trim()).filter(Boolean);
+    const rows = lines
       .map((l) => {
-        // Format: number, name[, headshot image URL]
-        const parts = l.split(',').map((s) => s.trim());
-        const number = parts[0] || '';
-        let nameParts = parts.slice(1);
+        // Format: [number,] name[, headshot image URL]. The number is optional:
+        // a line that doesn't start with a jumper number is all name.
+        let parts = l.split(',').map((s) => s.trim());
+        let number = '';
+        if (/^#?\d{1,3}$/.test(parts[0] ?? '')) {
+          number = parts[0].replace('#', '');
+          parts = parts.slice(1);
+        } else if (parts[0] === '') {
+          parts = parts.slice(1);
+        }
         let headshotUrl: string | undefined;
-        const last = nameParts[nameParts.length - 1];
+        const last = parts[parts.length - 1];
         if (last && /^https?:\/\//i.test(last)) {
           headshotUrl = last;
-          nameParts = nameParts.slice(0, -1);
+          parts = parts.slice(0, -1);
         }
-        return { number, name: nameParts.join(', ').trim(), headshotUrl };
+        return { number, name: parts.join(', ').trim(), headshotUrl };
       })
-      .filter((r) => r.number && r.name);
+      .filter((r) => r.name);
+    const skipped = lines.length - rows.length;
     if (rows.length) {
       onImport(rows);
       setBulk('');
     }
+    const noNum = rows.filter((r) => !r.number).length;
+    setAddMsg({
+      ok: rows.length > 0,
+      text: rows.length
+        ? `Added ${rows.length} player${rows.length === 1 ? '' : 's'}${noNum ? ` (${noNum} without a number - add one any time)` : ''}.${skipped ? ` ${skipped} line${skipped === 1 ? '' : 's'} had no name and ${skipped === 1 ? 'was' : 'were'} skipped.` : ''}`
+        : 'No players found - put one player per line, e.g. 17, Jack Reardon.',
+    });
   };
 
   const uploadLogo = (target: LogoTarget) => async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -699,7 +718,7 @@ export default function AdminPanel({
 
         {dbConfigured && (
           <p className="sw1-db__hint">
-            Each round/date saves as its own team. Hit <strong>Save team</strong> in the top
+            Each round/date saves as its own team. Hit <strong>Save draft</strong> in the top
             bar to store the current sheet; pick a recent team above to reload and edit it.
           </p>
         )}
@@ -1125,6 +1144,12 @@ export default function AdminPanel({
           <label className="sw1-brand__full">Competition / league<input value={match.competition ?? ''} onChange={(e) => onMatch({ competition: e.target.value })} placeholder="e.g. Eastern Football Netball League" /></label>
           <label className="sw1-brand__color">Primary<input type="color" value={club.primaryColor} onChange={(e) => onClub({ primaryColor: e.target.value })} /></label>
           <label className="sw1-brand__color">Secondary<input type="color" value={club.secondaryColor} onChange={(e) => onClub({ secondaryColor: e.target.value })} /></label>
+          {progress?.coloursDefault && onColoursConfirmed && (
+            <label className="sw1-brand__full sw1-brand__coloursok">
+              <input type="checkbox" checked={!!coloursConfirmed} onChange={(e) => onColoursConfirmed(e.target.checked)} />{' '}
+              Navy and gold are our real club colours
+            </label>
+          )}
         </div>
 
         {/* Competition / extra logos — its own collapsible action, separated from
@@ -1637,7 +1662,7 @@ export default function AdminPanel({
       {showBulk && (
         <div className="sw1-admin__bulk">
           <p className="sw1-admin__hint sw1-admin__hint--links">
-            One player per line as <strong>number, name</strong> — and optionally a headshot image
+            One player per line as <strong>number, name</strong> (the number is optional) — and optionally a headshot image
             URL as a third column. Paste straight from a spreadsheet (CSV) saved as
             <em> number, name, headshot URL</em>.{' '}
             <a href={BULK_IMPORT_GUIDE_URL} target="_blank" rel="noopener noreferrer">See the bulk-import guide →</a>
