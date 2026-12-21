@@ -2352,6 +2352,7 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
           title="Ask for help"
           placeholder="e.g. how do I add sponsors?"
           chunks={EDITOR_HELP}
+          aiClubId={dbRefs.clubId}
           none="I couldn't find that in the help. Try other words, or use Chat with the SportsWeb team in the Quick Start guide."
           welfare={['If anyone is in danger right now, call 000.', 'For a safeguarding concern, speak to your club’s safeguarding officer or president.']}
         />

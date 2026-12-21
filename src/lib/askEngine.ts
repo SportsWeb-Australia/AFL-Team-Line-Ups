@@ -22,7 +22,7 @@ const STOP = new Set(
   ('a an the is are am was were be been do does did i we you our your my me to for of in on at and or what whats when where how who ' +
     'which can could would will it its this that there any about with from by as please hi hello hey thanks thank tell know get got have ' +
     'has had if so up out just need want go going like much many some us they them their team teams play plays playing played named ' +
-    'selected picked pick').split(' '),
+    'selected picked pick make someone somebody set change put use using way should').split(' '),
 );
 
 const SYN: Record<string, string[]> = {

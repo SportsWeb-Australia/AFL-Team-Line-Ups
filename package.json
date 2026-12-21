@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "sync:help-guide": "cp src/lib/helpGuide.ts supabase/functions/ai-help/guide.ts",
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
