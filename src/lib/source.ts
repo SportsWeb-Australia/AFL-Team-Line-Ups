@@ -157,7 +157,7 @@ export async function loadTeamSheet(
       withScore ? ' show_score, club_goals, club_behinds, opponent_goals, opponent_behinds,' : ''
     }
      team:teams ( id, name, competition, club:clubs (
-       id, name, short_name, primary_color, secondary_color, ink_color, logo_url
+       id, name, short_name, primary_color, secondary_color, ink_color, logo_url, contact_email
      ) ),
      venue:venues ( name ),
      opponent:clubs!fixtures_opponent_club_id_fkey ( id, name, logo_url ),
@@ -354,6 +354,7 @@ export async function loadTeamSheet(
       secondaryColor: club.secondary_color,
       inkColor: club.ink_color ?? undefined,
       logoUrl: club.logo_url ?? undefined,
+      contactEmail: club.contact_email ?? null,
     },
     match: {
       opponent: (fx as any).opponent?.name ?? (fx as any).opponent_name ?? 'TBC',
@@ -578,7 +579,7 @@ export async function loadClubBasics(clubId: string): Promise<Partial<import('..
   if (!supabase) return null;
   const { data } = await supabase
     .from('clubs')
-    .select('name, short_name, primary_color, secondary_color, ink_color, logo_url')
+    .select('name, short_name, primary_color, secondary_color, ink_color, logo_url, contact_email')
     .eq('id', clubId)
     .maybeSingle();
   if (!data) return null;
@@ -589,6 +590,7 @@ export async function loadClubBasics(clubId: string): Promise<Partial<import('..
   if (c.secondary_color) out.secondaryColor = c.secondary_color;
   if (c.ink_color) out.inkColor = c.ink_color;
   if (c.logo_url) out.logoUrl = c.logo_url;
+  out.contactEmail = c.contact_email ?? null;
   return out;
 }
 
@@ -906,6 +908,9 @@ export async function saveTeamSheet(
     secondary_color: d.club.secondaryColor,
     ink_color: d.club.inkColor ?? '#0c2340',
     logo_url: d.club.logoUrl ?? null,
+    // Only written when this sheet knows it (loaded from the club or typed in), so an old sheet
+    // without it never wipes the club's email.
+    ...(d.club.contactEmail !== undefined ? { contact_email: (d.club.contactEmail ?? '').trim() || null } : {}),
   };
   {
     // .select() so a refused update (0 rows, no error under row-level security) is

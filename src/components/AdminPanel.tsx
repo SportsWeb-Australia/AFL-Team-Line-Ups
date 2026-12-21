@@ -1319,15 +1319,15 @@ export default function AdminPanel({
                 inputMode="email"
                 value={advertiseHref ?? ''}
                 onChange={(e) => onAdvertiseHref?.(e.target.value)}
-                placeholder="president@geelongaflmasters.com.au"
+                placeholder="e.g. sponsorship@yourclub.com.au"
                 disabled={!advertiseEnabled}
               />
             </label>
             <span className="sw1-admin__hint">
-              When on, the small &ldquo;Advertise with us&nbsp;&rarr;&rdquo; tag shows on the banner
-              (public &amp; embed views) and links here. Enter an email (we&rsquo;ll turn it into a
-              mailto: link) or a full URL. Leave blank to use the default club enquiries email.
-              Turn the toggle off to hide the tag entirely.
+              Your club&rsquo;s email for sponsorship enquiries, or a web page starting https://.
+              It&rsquo;s saved for your club, so every team uses it. The small &ldquo;Advertise with
+              us&nbsp;&rarr;&rdquo; tag shows on the banner (public &amp; embed views) and links here.
+              Leave it blank and the tag isn&rsquo;t shown.
             </span>
           </div>
         </div>

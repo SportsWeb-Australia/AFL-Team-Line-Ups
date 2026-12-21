@@ -116,6 +116,12 @@ export interface Club {
   secondaryColor: string;
   /** Text colour that sits on top of `primaryColor`. Defaults to white. */
   inkColor?: string;
+  /**
+   * The club's own enquiries email (or a web page), saved on the club (clubs.contact_email).
+   * The "Advertise with us" tag links here; blank = no tag. (21 Dec 2026: was a hard-coded
+   * Geelong AFL Masters address for every club, and the box in the editor was never saved.)
+   */
+  contactEmail?: string | null;
 }
 
 export interface Sponsor {

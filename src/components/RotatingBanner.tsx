@@ -8,20 +8,22 @@ interface Props {
   /** show the small SportsWeb One "advertise" link tag (admin/public, not in export) */
   showAdvertise?: boolean;
   /** Click-through for the "Advertise with us" tag — an email (auto-mailto'd) or a URL. */
-  advertiseHref?: string;
+  advertiseHref?: string | null;
 }
 
 /** Sensible default if a club hasn't set their own enquiries contact yet. */
-const DEFAULT_ADVERTISE_HREF = 'mailto:president@geelongaflmasters.com.au';
-
-/** Accept either an email address or a full URL and return a usable href. */
-function resolveAdvertiseHref(value?: string): string {
+/**
+ * The club's own email or web page as a link. Nothing set (or not a usable email / https page)
+ * = null, and the "Advertise with us" tag isn't shown. There is deliberately no default address:
+ * one club's email must never appear on another club's banner.
+ */
+function resolveAdvertiseHref(value?: string | null): string | null {
   const raw = (value ?? '').trim();
-  if (!raw) return DEFAULT_ADVERTISE_HREF;
-  if (/^(https?:\/\/|mailto:)/i.test(raw)) return raw;
-  // looks like a bare email -> mailto
-  if (raw.includes('@') && !/\s/.test(raw)) return `mailto:${raw}`;
-  return raw;
+  if (!raw) return null;
+  if (/^https?:\/\/\S+\.\S+/i.test(raw)) return raw;
+  if (/^mailto:\S+@\S+\.\S+$/i.test(raw)) return raw;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) return `mailto:${raw}`;
+  return null;
 }
 
 /**
@@ -50,16 +52,19 @@ export default function RotatingBanner({ sponsors, interval = 3800, showAdvertis
   }, [slides.length, interval, paused]);
 
   const active = slides[i % slides.length];
+  // No club email / page set = no tag (and no "book this ad" strip): it would link nowhere.
+  const adHref = resolveAdvertiseHref(advertiseHref);
+  const showAd = showAdvertise && !!adHref;
 
   // Empty state: no sponsors yet — fill the strip with an "Advertise with us here"
   // call-to-action instead of a blank placeholder, so the space sells itself.
   if (real.length === 0) {
     return (
       <div className="sw1-banner sw1-banner--empty">
-        {showAdvertise ? (
+        {showAd ? (
           <a
             className="sw1-banner__empty"
-            href={resolveAdvertiseHref(advertiseHref)}
+            href={adHref!}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -115,10 +120,10 @@ export default function RotatingBanner({ sponsors, interval = 3800, showAdvertis
         </div>
       )}
 
-      {showAdvertise && (
+      {showAd && (
         <a
           className="sw1-banner__advertise"
-          href={resolveAdvertiseHref(advertiseHref)}
+          href={adHref!}
           target="_blank"
           rel="noopener noreferrer"
         >

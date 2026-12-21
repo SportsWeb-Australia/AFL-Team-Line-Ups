@@ -1603,7 +1603,8 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
   }
 
   function setAdvertiseHref(href: string) {
-    setSponsors((s) => ({ ...s, advertiseHref: href }));
+    // Saved on the club (clubs.contact_email), so it's the same on every team and on the public view.
+    setClub((c) => ({ ...c, contactEmail: href }));
   }
 
   function setAdvertiseEnabled(on: boolean) {
@@ -2068,7 +2069,7 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
             liveUrl={shareUrl()}
             onRotationMs={setRotationMs}
             rotationMs={sponsors?.rotationMs ?? 3800}
-            advertiseHref={sponsors?.advertiseHref}
+            advertiseHref={club.contactEmail ?? ''}
             onAdvertiseHref={setAdvertiseHref}
             advertiseEnabled={sponsors?.advertiseEnabled !== false}
             onAdvertiseEnabled={setAdvertiseEnabled}
@@ -2145,7 +2146,7 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
             sponsors={sponsors?.rotating}
             interval={sponsors?.rotationMs ?? 3800}
             showAdvertise={sponsors?.advertiseEnabled !== false}
-            advertiseHref={sponsors?.advertiseHref}
+            advertiseHref={club.contactEmail ?? ''}
           />
         )}
 
