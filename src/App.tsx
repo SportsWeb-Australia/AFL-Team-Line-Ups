@@ -175,16 +175,7 @@ export default function App() {
     <>
       {!isEmbed && <Splash />}
       {isAdminSession && (
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'flex-end',
-            alignItems: 'center',
-            gap: 10,
-            padding: '12px 16px 0',
-            fontFamily: 'system-ui, sans-serif',
-          }}
-        >
+        <div className="sw1-sessionbar">
           {REQUIRE_AUTH && Array.isArray(myClubs) && (
             <ClubPicker clubs={myClubs} current={new URLSearchParams(window.location.search).get('club')} />
           )}
@@ -207,6 +198,7 @@ export default function App() {
             </button>
           )}
           <button
+            className="sw1-sessionbar__btn sw1-sessionbar__btn--preview"
             onClick={() => setMode((m) => (m === 'admin' ? 'public' : 'admin'))}
             style={{
               padding: '7px 16px',

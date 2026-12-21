@@ -59,6 +59,7 @@ import {
 import { isSupabaseConfigured } from '../lib/supabase';
 import { ADMIN_PARTNER_BANNER, AI_TEAM_ENTRY, PUBLIC_ASK, PUBLISH_TARGET_LABEL } from '../lib/config';
 import AskWidget, { EDITOR_HELP, TEAM_ROUTES, teamChunks } from './AskWidget';
+import AiKeyBar from './AiKeyBar';
 import '../styles/teamsheet.css';
 
 export interface TeamSheetProps {
@@ -1898,6 +1899,7 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
           </a>
         </div>
       )}
+      {admin && isSupabaseConfigured && <AiKeyBar />}
       {admin && (
         <div className="sw1-toolbar">
           {/* First in the bar on purpose: the thing you reach for in a hurry
@@ -1910,7 +1912,7 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
           >
             &#8630; Undo{undoStack.length > 1 ? ` (${undoStack.length})` : ''}
           </button>
-          <button className="sw1-btn" onClick={copyTeamList}>
+          <button className="sw1-btn sw1-btn--wide" onClick={copyTeamList}>
             {copyMsg || 'Copy team list to text'}
           </button>
           <div className="sw1-share">
@@ -1962,7 +1964,7 @@ export default function TeamSheet({ data, mode = 'public', embed = false, autoLo
               </button>
             </>
           )}
-          <button className="sw1-btn sw1-btn--primary" onClick={downloadPng} disabled={downloading}>
+          <button className="sw1-btn sw1-btn--primary sw1-btn--wide" onClick={downloadPng} disabled={downloading}>
             {downloading ? 'Preparing…' : 'Download graphic'}
           </button>
         </div>

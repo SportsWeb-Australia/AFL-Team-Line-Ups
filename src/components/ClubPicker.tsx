@@ -44,7 +44,7 @@ export default function ClubPicker({ clubs, current }: { clubs: MyClub[]; curren
   }
 
   return (
-    <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
+    <label className="sw1-clubpick" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
       Club
       <select
         value={current ?? ''}

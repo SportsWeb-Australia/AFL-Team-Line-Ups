@@ -118,6 +118,17 @@ const recordUse = (sb: any, id: number, ok: boolean, usage?: any) =>
     })
     .then(() => undefined, () => undefined);
 
+// The key itself failing (expired / deleted) or the Anthropic account out of credit: flag it for
+// SportsWeb staff (red bar in the editor, supabase/ai-key-health-2026-12-18.sql) and tell the club
+// plainly. A call that works clears the flag. If that SQL isn't applied, these quietly do nothing.
+function keyProblem(e: unknown): 'key_rejected' | 'no_credit' | null {
+  if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return 'key_rejected';
+  if (e instanceof Anthropic.APIError && /credit balance/i.test(String(e.message))) return 'no_credit';
+  return null;
+}
+const reportKey = (sb: any, problem: 'key_rejected' | 'no_credit' | null) =>
+  sb.rpc('ai_key_report', { p_problem: problem }).then(() => undefined, () => undefined);
+
 type SquadPlayer = { id: string; number: string; name: string; now?: string };
 
 Deno.serve(async (req) => {
@@ -190,6 +201,7 @@ Deno.serve(async (req) => {
       messages: [{ role: 'user', content }],
     } as any);
     await recordUse(sb, slot.id, response.stop_reason === 'end_turn', response.usage);
+    await reportKey(sb, null);
 
     if (response.stop_reason === 'refusal') return reply(422, { error: "The AI couldn't read that. Try typing the list instead." });
     if (response.stop_reason === 'max_tokens') return reply(422, { error: 'That selection was too long to read in one go. Try half at a time.' });
@@ -209,6 +221,12 @@ Deno.serve(async (req) => {
     return reply(200, { items, notes: String(parsed.notes ?? '') });
   } catch (e) {
     await recordUse(sb, slot.id, false);
+    const problem = keyProblem(e);
+    if (problem) {
+      console.error('AI key problem', problem, (e as any)?.status);
+      await reportKey(sb, problem);
+      return reply(503, { error: 'AI is unavailable right now. SportsWeb has been alerted - you can still enter the team by hand.' });
+    }
     if (e instanceof Anthropic.RateLimitError) return reply(429, { error: 'Busy right now - try again in a minute.' });
     if (e instanceof Anthropic.APIError) {
       console.error('Anthropic error', e.status, e.message);
